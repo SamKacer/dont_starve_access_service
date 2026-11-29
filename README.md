@@ -1,8 +1,8 @@
-# SpeechService — Phase 4
+# SpeechService — Phase 5
 
 SpeechService is a small Windows 11 x64 local HTTP bridge to Prism speech output.
 
-Phase 4 adds the replaceable HTTP transport. The API endpoints are not implemented yet; all requests temporarily receive HTTP 501. Phase 5 will implement `/speak` and `/refresh`.
+Phase 5 implements the HTTP API over the replaceable transport. The listener binds only to `127.0.0.1`; Prism operations remain serialized on the application thread.
 
 ## Build configuration
 
@@ -25,15 +25,51 @@ cargo build --release
 cargo run --release
 ```
 
-The Phase 4 executable initialises Prism, keeps the speech adapter on the main application thread, and starts an HTTP listener bound only to `127.0.0.1`.
+The executable initialises Prism, keeps the speech adapter on the main application thread, and starts an HTTP listener bound only to `127.0.0.1`.
 
-Test the temporary transport handler:
+## HTTP API
+
+### `POST /speak`
+
+- Request body: non-empty UTF-8 text.
+- Required header: one valid decimal `Content-Length`.
+- Maximum body: 65,536 bytes.
+- Optional query: `interrupt=true` or `interrupt=false`; defaults to `false`.
+- Unknown or duplicate query parameters are rejected.
+- Success: empty HTTP 200 response.
+
+Examples:
 
 ```powershell
-curl.exe -i http://127.0.0.1:8080/
+curl.exe -i -X POST --data-binary "Hello from SpeechService" http://127.0.0.1:8080/speak
+curl.exe -i -X POST --data-binary "Interrupting speech" "http://127.0.0.1:8080/speak?interrupt=true"
 ```
 
-Expected response: HTTP 501 with `API not implemented yet`.
+### `POST /refresh`
+
+Drops the currently selected backend and repeats Prism backend selection.
+
+- Success: HTTP 200, JSON such as `{"backend":"NVDA"}`.
+- Failure: HTTP 503, JSON `{"error":"no_backend_available"}`. No backend remains selected after a failed refresh.
+- Query parameters are rejected.
+
+```powershell
+curl.exe -i -X POST http://127.0.0.1:8080/refresh
+```
+
+### Status codes
+
+| Status | Meaning |
+|---|---|
+| 200 | Speech completed or backend refreshed |
+| 400 | Invalid request, headers, query, or body |
+| 404 | Unknown path |
+| 405 | Unsupported method on a known endpoint (`Allow: POST`) |
+| 413 | Body exceeds 65,536 bytes |
+| 500 | Speech backend operation failed |
+| 503 | No speech backend is selected |
+
+The server continues after request-level validation and speech errors.
 
 Use another port if 8080 is occupied:
 
