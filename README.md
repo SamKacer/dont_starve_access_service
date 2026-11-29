@@ -27,6 +27,17 @@ cargo run --release
 
 The executable initialises Prism, keeps the speech adapter on the main application thread, and starts an HTTP listener bound only to `127.0.0.1`.
 
+## Logging
+
+- All runtime logs are written to `speechservice.log` in the same directory as the running executable.
+- The log is created or truncated on every service start.
+- If a previous `speechservice.log` exists, it is renamed to `speechservice.log.1` before the new log is opened.
+- Any existing `speechservice.log.1` is deleted first, so exactly one backup is retained.
+- Each HTTP request produces one line containing its method, URL path, HTTP status (or `0` if the response could not be sent), and dispatch duration in milliseconds.
+- Query strings and request bodies are not written to the request log.
+- Startup, backend-selection, listener, and transport errors are also logged.
+- Log lines are flushed immediately.
+
 ## Unit tests
 
 The unit suite covers:
@@ -39,6 +50,7 @@ The unit suite covers:
 - Body-size boundary handling and response content types and JSON schemas.
 - Speech forwarding, backend-unavailable and speech-failure mappings, and refresh recovery.
 - Drop-before-recreate backend replacement semantics and application error status mappings.
+- Log-file rotation, single-backup retention, and per-request log fields.
 
 All tests are module-level unit tests. No integration, property-based, or fuzz tests are included.
 
@@ -118,6 +130,16 @@ The library worker pool handles accepted connections. The application receives r
 
 The main thread owns `Prism` and retains `PrismSpeechService` for the server lifetime. The adapter is dropped before the Prism context. A missing selected backend does not prevent the HTTP listener from starting.
 
-## Packaging
+## Native runtime files
 
-`prism.dll` is required at runtime. `prism.lib` is required at link time but not at runtime. The complete native DLL dependency closure still needs a separate Windows release audit.
+`prism.dll` is required at runtime. `prism.lib` is required at link time but not at runtime. The complete native DLL dependency closure has not been audited as part of this version.
+
+
+### Log format
+
+Each log event is written as two lines: a local date/time timestamp (including the machine's UTC offset), followed by the severity and message. For example:
+
+```text
+2026-11-29 16:50:06.826 +00:00
+[INFO] SpeechService starting
+```

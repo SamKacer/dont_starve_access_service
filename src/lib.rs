@@ -6,6 +6,7 @@
 pub mod config;
 pub mod errors;
 pub mod http_transport;
+pub mod logging;
 pub mod protocol;
 pub mod server;
 pub mod speech;

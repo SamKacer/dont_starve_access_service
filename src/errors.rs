@@ -12,6 +12,7 @@ pub enum AppError {
     BackendUnavailable,
     Speech(String),
     Refresh(String),
+    Logging(std::io::Error),
 }
 
 impl AppError {
@@ -21,9 +22,11 @@ impl AppError {
             Self::InvalidRequest(_) => 400,
             Self::PayloadTooLarge => 413,
             Self::Refresh(_) | Self::BackendUnavailable => 503,
-            Self::Configuration(_) | Self::Listener(_) | Self::Transport(_) | Self::Speech(_) => {
-                500
-            }
+            Self::Configuration(_)
+            | Self::Listener(_)
+            | Self::Transport(_)
+            | Self::Speech(_)
+            | Self::Logging(_) => 500,
         }
     }
 }
@@ -39,6 +42,7 @@ impl std::fmt::Display for AppError {
             Self::BackendUnavailable => formatter.write_str("no speech backend is available"),
             Self::Speech(message) => write!(formatter, "speech operation failed: {message}"),
             Self::Refresh(message) => write!(formatter, "backend refresh failed: {message}"),
+            Self::Logging(error) => write!(formatter, "logging failed: {error}"),
         }
     }
 }
@@ -48,6 +52,7 @@ impl std::error::Error for AppError {
         match self {
             Self::Configuration(error) => Some(error),
             Self::Listener(error) => Some(error),
+            Self::Logging(error) => Some(error),
             _ => None,
         }
     }
@@ -102,6 +107,7 @@ mod tests {
             (AppError::PayloadTooLarge, 413),
             (AppError::BackendUnavailable, 503),
             (AppError::Speech("speech failure".to_owned()), 500),
+            (AppError::Logging(io::Error::other("log failure")), 500),
             (AppError::Refresh("refresh failure".to_owned()), 503),
         ];
 

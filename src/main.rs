@@ -10,39 +10,58 @@ use speechservice::config::Config;
 use speechservice::errors::AppError;
 use speechservice::http_transport::HttpTransport;
 use speechservice::http_transport::tiny_http_dh::TinyHttpTransport;
+use speechservice::logging::Logger;
 use speechservice::server;
 use speechservice::speech::SpeechService;
 use speechservice::speech::prism::PrismSpeechService;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let config = Config::from_args(std::env::args().skip(1))?;
+    let mut logger = Logger::start()?;
+    logger.info("SpeechService starting")?;
 
-    println!("SpeechService");
-    println!("Configured HTTP port: {}", config.port);
-    println!("Prism version: {}", prismer::version_string());
+    let config = match Config::from_args(std::env::args().skip(1)) {
+        Ok(config) => config,
+        Err(error) => {
+            logger.error(&format!("configuration failed: {error}"))?;
+            return Err(Box::new(error));
+        }
+    };
+    logger.info(&format!("configured_port={}", config.port))?;
+    logger.info(&format!("prism_version={}", prismer::version_string()))?;
 
     // Keep Prism and its adapter on this main thread for the full server life.
-    let prism = Prism::new()?;
-    println!("Registered backends: {}", prism.backend_count());
+    let prism = match Prism::new() {
+        Ok(prism) => prism,
+        Err(error) => {
+            logger.error(&format!("Prism initialisation failed: {error}"))?;
+            return Err(Box::new(error));
+        }
+    };
+    logger.info(&format!("registered_backends={}", prism.backend_count()))?;
 
-    let speech = PrismSpeechService::new(&prism);
-    if let Some(backend_name) = speech.selected_backend() {
-        println!("Selected backend: {backend_name}");
+    let mut speech_service = PrismSpeechService::new(&prism);
+    if let Some(backend_name) = speech_service.selected_backend() {
+        logger.info(&format!("selected_backend={backend_name}"))?;
     } else {
-        println!("No speech backend selected; the service will still start.");
-        if let Some(error) = speech.selection_error() {
-            eprintln!("Backend selection detail: {error}");
+        logger.warn("no speech backend selected; service will start without one")?;
+        if let Some(error) = speech_service.selection_error() {
+            logger.warn(&format!("backend_selection_detail={error}"))?;
         }
     }
-    let mut speech_service = speech;
 
-    let transport = TinyHttpTransport::bind(config.port)
-        .map_err(|error| AppError::Transport(error.to_string()))?;
+    let transport = match TinyHttpTransport::bind(config.port) {
+        Ok(transport) => transport,
+        Err(error) => {
+            logger.error(&format!("HTTP listener startup failed: {error}"))?;
+            return Err(Box::new(AppError::Transport(error.to_string())));
+        }
+    };
 
-    println!("Listening on http://{}/", transport.local_addr());
-    println!("Available endpoints: POST /speak and POST /refresh");
+    logger.info(&format!("listening_address={}", transport.local_addr()))?;
+    logger.info("endpoints=POST /speak, POST /refresh")?;
+    logger.info(&format!("log_file={}", logger.path().display()))?;
 
-    server::run(&transport, |request| {
+    server::run(&transport, &mut logger, |request| {
         speechservice::protocol::dispatch(request, &mut speech_service)
     })?;
 

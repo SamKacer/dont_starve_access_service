@@ -14,9 +14,11 @@ const JSON_CONTENT_TYPE: &str = "application/json; charset=utf-8";
 pub fn dispatch<S: SpeechService>(
     mut request: Box<dyn IncomingRequest>,
     speech: &mut S,
-) -> Result<(), TransportError> {
+) -> Result<u16, TransportError> {
     let response = handle(&mut *request, speech);
-    request.respond(response)
+    let status = response.status;
+    request.respond(response)?;
+    Ok(status)
 }
 
 fn handle<S: SpeechService>(request: &mut dyn IncomingRequest, speech: &mut S) -> HttpResponse {
