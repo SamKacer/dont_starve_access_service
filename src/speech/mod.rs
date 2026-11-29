@@ -1,8 +1,10 @@
 use std::fmt;
 
+pub mod prism;
+
 /// Application-owned speech interface. Implementations are deliberately
-/// mutable so a future Prism adapter can retain and replace its backend
-/// without introducing shared ownership or cross-thread access.
+/// mutable so backend operations and replacement are serialized on the
+/// application thread.
 pub trait SpeechService {
     fn speak(&mut self, text: &str, interrupt: bool) -> Result<(), SpeechError>;
 
@@ -25,7 +27,9 @@ impl fmt::Display for SpeechError {
             Self::OperationFailed(message) => {
                 write!(formatter, "speech operation failed: {message}")
             }
-            Self::RefreshFailed(message) => write!(formatter, "backend refresh failed: {message}"),
+            Self::RefreshFailed(message) => {
+                write!(formatter, "backend refresh failed: {message}")
+            }
         }
     }
 }
@@ -61,13 +65,22 @@ pub(crate) mod fake {
         }
 
         fn refresh(&mut self) -> Result<String, SpeechError> {
+            // Mirror the selected drop-then-recreate policy: the old backend
+            // is discarded before a new selection is attempted.
+            self.backend = None;
+
             if self.fail_refresh {
                 return Err(SpeechError::RefreshFailed(
                     "configured test failure".to_owned(),
                 ));
             }
-            self.backend = self.next_backend.clone();
-            self.backend.clone().ok_or(SpeechError::BackendUnavailable)
+
+            let Some(backend) = self.next_backend.clone() else {
+                return Err(SpeechError::BackendUnavailable);
+            };
+
+            self.backend = Some(backend.clone());
+            Ok(backend)
         }
 
         fn selected_backend(&self) -> Option<&str> {
@@ -110,6 +123,39 @@ pub(crate) mod fake {
 
             assert_eq!(service.refresh(), Ok("new".to_owned()));
             assert_eq!(service.selected_backend(), Some("new"));
+        }
+
+        #[test]
+        fn failed_refresh_leaves_no_selected_backend() {
+            let mut service = FakeSpeechService {
+                backend: Some("old".to_owned()),
+                fail_refresh: true,
+                ..FakeSpeechService::default()
+            };
+
+            assert_eq!(
+                service.refresh(),
+                Err(SpeechError::RefreshFailed(
+                    "configured test failure".to_owned()
+                ))
+            );
+            assert_eq!(service.selected_backend(), None);
+            assert_eq!(
+                service.speak("hello", false),
+                Err(SpeechError::BackendUnavailable)
+            );
+        }
+
+        #[test]
+        fn refresh_without_replacement_reports_unavailable() {
+            let mut service = FakeSpeechService {
+                backend: Some("old".to_owned()),
+                next_backend: None,
+                ..FakeSpeechService::default()
+            };
+
+            assert_eq!(service.refresh(), Err(SpeechError::BackendUnavailable));
+            assert_eq!(service.selected_backend(), None);
         }
     }
 }

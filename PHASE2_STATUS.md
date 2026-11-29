@@ -18,7 +18,7 @@
 - Kept `prismer` pinned exactly to `0.1.7`; no new runtime dependencies were introduced.
 - Kept shared Prism linking and the root-relative `PRISM_LIB_DIR` setting from Phase 1.
 
-## Intentionally not implemented yet
+## Phase 2 completion\n\nPhase 2 was subsequently validated on Windows: the user reported that formatting completed, all 10 tests passed, Clippy passed with `-D warnings`, and the release build succeeded. Phase 3 implementation is now layered on this validated baseline.\n\n## Intentionally not implemented in Phase 2
 
 - No `tiny_http_dh` dependency or adapter: that belongs to Phase 4.
 - No real Prism `SpeechService` implementation: that belongs to Phase 3.

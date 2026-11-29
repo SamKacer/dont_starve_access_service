@@ -20,12 +20,10 @@ impl AppError {
         match self {
             Self::InvalidRequest(_) => 400,
             Self::PayloadTooLarge => 413,
-            Self::BackendUnavailable => 503,
-            Self::Configuration(_)
-            | Self::Listener(_)
-            | Self::Transport(_)
-            | Self::Speech(_)
-            | Self::Refresh(_) => 500,
+            Self::Refresh(_) | Self::BackendUnavailable => 503,
+            Self::Configuration(_) | Self::Listener(_) | Self::Transport(_) | Self::Speech(_) => {
+                500
+            }
         }
     }
 }
@@ -61,6 +59,16 @@ impl From<crate::config::ConfigError> for AppError {
     }
 }
 
+impl From<crate::speech::SpeechError> for AppError {
+    fn from(error: crate::speech::SpeechError) -> Self {
+        match error {
+            crate::speech::SpeechError::BackendUnavailable => Self::BackendUnavailable,
+            crate::speech::SpeechError::OperationFailed(message) => Self::Speech(message),
+            crate::speech::SpeechError::RefreshFailed(message) => Self::Refresh(message),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::AppError;
@@ -71,8 +79,8 @@ mod tests {
             (AppError::InvalidRequest("bad input".to_owned()), 400),
             (AppError::PayloadTooLarge, 413),
             (AppError::BackendUnavailable, 503),
+            (AppError::Refresh("no backend".to_owned()), 503),
             (AppError::Speech("failure".to_owned()), 500),
-            (AppError::Refresh("failure".to_owned()), 500),
             (AppError::Transport("failure".to_owned()), 500),
         ];
 
