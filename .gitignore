@@ -1,3 +1,4 @@
-/target
-prism.dll
-prism.lib
+/target/
+/prism.dll
+/prism.lib
+*.pdb

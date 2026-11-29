@@ -1,89 +1,63 @@
-# SpeechService — Phase 1 Prism proof of concept
+# SpeechService — Phase 2 project skeleton
 
-This project is the first implementation milestone for the Python-to-Rust SpeechService migration. It is intentionally not the HTTP server yet.
+This is the Phase 2 milestone of the Python-to-Rust SpeechService migration. It establishes the module boundaries, configuration and error types, strictness rules, and a fake speech service for unit testing. The executable still runs the Phase 1 Prism proof of concept; HTTP serving is implemented in later phases.
 
-It validates the native Prism Rust binding on Windows x64:
+## Current configuration
 
-1. Initialise Prism.
-2. Report the Prism version and registered backend count.
-3. Select the best available backend with `Prism::create_best()`.
-4. Report the actual backend name.
-5. Request speech-only output using `Backend::speak(text, false)`.
-6. Keep the backend alive until Enter is pressed.
+- Target: `x86_64-pc-windows-msvc`
+- Prism binding: `prismer = 0.1.7` (exactly pinned)
+- Prism linking: shared library
+- `PRISM_LIB_DIR`: project root, configured in `.cargo/config.toml`
+- Default service port: `8080`
+- Optional port argument: `--port PORT`
 
-The project pins `prismer` to `0.1.7` and uses its default shared-library linkage. `PRISM_LIB_DIR` is configured in `.cargo/config.toml` to point to the project root. Place the prebuilt Prism library files there before building. On Windows, this normally means both `prism.dll` (runtime library) and the matching `prism.lib` (MSVC import library used by the linker). The DLL and import library must come from the same Prism build and match the `x86_64-pc-windows-msvc` target and the API expected by `prismer` 0.1.7.
+Place matching x64 MSVC `prism.dll` and `prism.lib` files in the project root. The import library is needed at link time; the DLL is needed at runtime. Both files are ignored by Git.
 
-## Required build environment
+## Build prerequisites
 
-Build this proof of concept on Windows 11 x64 with:
+Build on Windows 11 x64 with:
 
-- Rust stable toolchain.
-- Rust target `x86_64-pc-windows-msvc`.
-- Visual Studio Build Tools with the Desktop development with C++ workload.
-- Windows 10/11 SDK.
-- C++23-capable MSVC compiler.
-- CMake 3.24 or later.
-- Git, including support for cloning submodules where required by the Prism build.
+- Rust stable and the `x86_64-pc-windows-msvc` target
+- Visual Studio Build Tools with MSVC C++ tools and a Windows SDK
+- The matching Prism DLL and import library
 
-The Visual Studio IDE is not required.
+CMake and the C++ compiler are not needed to build Prism if the prebuilt library files are supplied and `PRISM_LIB_DIR` is honoured by the pinned `prism-sys` build script.
 
-## Build
-
-Open a Developer PowerShell for Visual Studio (or a PowerShell session where the MSVC tools and Windows SDK are available).
+## Build and validation
 
 ```powershell
-rustup target add x86_64-pc-windows-msvc
+cargo generate-lockfile
+cargo fmt --check
+cargo test
+cargo clippy --all-targets -- -D warnings
 cargo build --release
 ```
 
-The `.cargo/config.toml` selects `x86_64-pc-windows-msvc` by default. The first successful Cargo build will generate `Cargo.lock`; commit that lockfile so the transitive dependency versions are fixed for subsequent builds.
-
-Run:
+The project-level `.cargo/config.toml` selects the Windows MSVC target by default. Run the current Phase 1 proof of concept with:
 
 ```powershell
 cargo run --release
+cargo run --release -- --port 9000
 ```
 
-The program should print the Prism version, registered backend count, and selected backend name, then request speech output. Press Enter only after listening to the result; the Prism documentation notes that some backends stop speaking when the backend is destroyed.
+The port is parsed and displayed at this phase; the HTTP listener is not introduced until the transport phase.
 
-## Shared-library and dependency check
+## Phase 2 module boundaries
 
-The manifest uses the default shared-library linkage. `.cargo/config.toml` sets `PRISM_LIB_DIR` to the project root, so Cargo tells `prism-sys` to use the prebuilt library there instead of running Prism's CMake build. The directory must contain the matching MSVC import library (`prism.lib`) at build time and the corresponding runtime DLL (`prism.dll`) at runtime. A DLL by itself is not normally sufficient for MSVC link-time resolution.
+- `lib.rs`: public application module root
+- `config.rs`: runtime configuration and port validation
+- `errors.rs`: typed application errors and HTTP status mapping
+- `speech/mod.rs`: application-owned speech interface and test fake
+- `http_transport/mod.rs`: reserved application-owned transport boundary
+- `protocol.rs`: reserved transport-independent API protocol layer
+- `server.rs`: reserved application request-loop orchestration
 
-Run the executable with `prism.dll` beside `speechservice.exe` (copy it into the release output directory for a packaging test).
+No module outside a future HTTP adapter should import `tiny_http_dh`. No application code uses raw Prism FFI.
 
-This does **not** yet establish that the final executable and `prism.dll` have no other non-Windows DLL dependencies. After a successful Windows build, inspect both binaries:
+## Prism shared-library files
 
-```powershell
-dumpbin /DEPENDENTS .\target\x86_64-pc-windows-msvc\release\speechservice.exe
-dumpbin /DEPENDENTS .\prism.dll
-```
+The project root must contain matching `prism.dll` and `prism.lib` files from the same x64 MSVC Prism build. Distribute `prism.dll` alongside the eventual release executable. Audit the DLL dependency closure before release; the actual runtime dependency set has not yet been established.
 
-For every non-Windows DLL reported, determine whether it is:
-- a dependency that can be eliminated by static linkage/configuration; or
-- a dependency that must be distributed beside the executable.
+## Phase scope
 
-Inspect the dependency closure of any bundled DLL too. The acceptance rule is that no non-system DLL may be assumed to exist on the end user's machine. `prism.dll` is expected and will be distributed beside the executable; other required non-system DLLs must be eliminated or bundled.
-
-Do not assume that using a shared `prism.dll` also settles the MSVC C/C++ runtime requirements. Verify the actual imports of both the executable and DLL. If Visual C++ runtime DLLs appear, determine whether they are covered by the supported Windows runtime installation or need to be bundled.
-
-## Backend-selection behaviour
-
-`Prism::create_best()` creates a new independent backend instance for the highest-priority backend that successfully initialises. The Prism project describes its intended selection behaviour as preferring a running screen reader and falling back to a speech engine.
-
-The Prism project describes `create_best()` as selecting the user's running screen reader, or a speech engine otherwise. The Rust API describes the algorithm as creating an independent instance of the highest-priority backend that successfully initialises.
-
-The Prismer project lists these Windows backends for `x86_64-pc-windows-msvc`: NVDA, JAWS, ZoomText, SAPI, OneCore, UI Automation, and others. The exact set in the compiled binary depends on the CMake backend configuration. This proof of concept reports the actual selected name; it does not assume a specific backend.
-
-The Prism build exposes CMake options for backend inclusion, including `PRISM_BACKEND_DEFAULT` and per-backend `PRISM_ENABLE_*_BACKEND` switches. Record the actual enabled backend set from the Windows build output and verify selection on Windows with the relevant screen reader running and with no screen reader running.
-
-## Current environment limitation
-
-This deliverable was prepared in a Linux execution environment that has CMake and a C++ compiler but does not have Rust/Cargo, MSVC, the Windows SDK, or network access to download them. Therefore, no Cargo build or Windows execution could be performed here. This project is ready for the Windows build step, but Phase 1 is not considered validated until the commands above succeed on the intended Windows toolchain.
-
-## Source references
-
-- `prismer` 0.1.7 API: <https://docs.rs/prismer/latest/prismer/>
-- Prism binding/build notes: <https://docs.rs/crate/prism-sys/latest>
-- Prism project and backend/build configuration: <https://github.com/ethindp/prism>
-- Rust MSVC target: <https://doc.rust-lang.org/rustc/platform-support/windows-msvc.html>
+Phase 2 does not implement the HTTP server, API endpoints, or the real Prism speech adapter. Those are later phases in `speechservice_implementation_plan.md`.

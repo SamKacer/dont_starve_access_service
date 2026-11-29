@@ -4,8 +4,8 @@
 
 - Created a Rust binary crate.
 - Pinned `prismer` to version `0.1.7`.
-- Configured the default shared-library linkage (no `static` feature).
-- Configured `PRISM_LIB_DIR` in `.cargo/config.toml` to resolve to the project root.
+- Configured the default shared-library linkage by omitting the `static` feature from `prismer` in `Cargo.toml`.
+- Added `.cargo/config.toml`; it sets `PRISM_LIB_DIR` to the project root using Cargo’s `relative = true` environment setting.
 - Documented that the root must contain matching `prism.dll` and `prism.lib` files; the DLL alone is not the MSVC link-time import library.
 - Configured the intended target as `x86_64-pc-windows-msvc`.
 - Added a minimal proof-of-concept using:

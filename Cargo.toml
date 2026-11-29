@@ -2,7 +2,7 @@
 name = "speechservice"
 version = "0.1.0"
 edition = "2024"
-description = "Phase 1 Prism/Windows proof of concept for SpeechService"
+description = "Native Windows local speech HTTP service"
 license = "MIT"
 
 [dependencies]

@@ -7,9 +7,13 @@ use std::error::Error;
 use std::io;
 
 use prismer::Prism;
+use speechservice::config::Config;
 
 fn main() -> Result<(), Box<dyn Error>> {
+    let config = Config::from_args(std::env::args().skip(1))?;
+
     println!("SpeechService Prism proof of concept");
+    println!("Configured HTTP port: {}", config.port);
     println!("Prism version: {}", prismer::version_string());
 
     let prism = Prism::new()?;
