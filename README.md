@@ -1,17 +1,20 @@
-# SpeechService — Phase 3
+# SpeechService — Phase 4
 
-Phase 3 implements the application-owned speech interface and the Prism adapter. HTTP transport and API routing are intentionally deferred to Phases 4 and 5.
+SpeechService is a small Windows 11 x64 local HTTP bridge to Prism speech output.
+
+Phase 4 adds the replaceable HTTP transport. The API endpoints are not implemented yet; all requests temporarily receive HTTP 501. Phase 5 will implement `/speak` and `/refresh`.
 
 ## Build configuration
 
 - Target: `x86_64-pc-windows-msvc`
 - Prism binding: `prismer = "=0.1.7"`
-- Prism linking: shared library
-- `PRISM_LIB_DIR`: project root via `.cargo/config.toml`
-- Required project-root native files: matching x64 MSVC `prism.dll` and `prism.lib`
-- Default configured port: `8080` (parsed and displayed; no listener yet)
+- HTTP transport: `tiny_http_dh = "=0.12.4"`
+- HTTP crate default features disabled; no TLS features enabled
+- Prism shared-library linking through root-relative `PRISM_LIB_DIR`
+- Required project-root native build files: matching x64 MSVC `prism.dll` and `prism.lib`
+- Default listener port: `8080`; optional `--port PORT`
 
-## Build and validation
+## Build and validate
 
 ```powershell
 cargo fmt
@@ -22,40 +25,48 @@ cargo build --release
 cargo run --release
 ```
 
-The executable initializes Prism, attempts automatic backend selection, and speaks a short proof-of-concept sentence when a backend is available. If no backend can be selected, it reports the condition and remains running until Enter is pressed. Prism context initialization failure remains fatal.
+The Phase 4 executable initialises Prism, keeps the speech adapter on the main application thread, and starts an HTTP listener bound only to `127.0.0.1`.
 
-## Speech abstraction
+Test the temporary transport handler:
 
-`src/speech/mod.rs` defines the application-owned `SpeechService` interface. Protocol code should depend on this interface, not on `prismer`.
+```powershell
+curl.exe -i http://127.0.0.1:8080/
+```
 
-`src/speech/prism.rs` implements `PrismSpeechService`. It:
-- calls `Prism::create_best()` for automatic backend selection;
-- calls `Backend::speak(text, interrupt)` for speech-only output;
-- records the backend's human-readable name;
-- supports refresh by re-running automatic selection.
+Expected response: HTTP 501 with `API not implemented yet`.
 
-## Ownership and thread confinement
+Use another port if 8080 is occupied:
 
-The caller owns `Prism`. `PrismSpeechService<'prism>` borrows the context and stores a `Backend<'prism>` that borrows from it. This is a compiler-checked lifetime relationship, not a self-referential struct.
+```powershell
+cargo run --release -- --port 9000
+```
 
-Keep the Prism context and adapter on the application thread. Never send Prism objects to HTTP worker threads or wrap them in `Arc<Mutex<_>>`. Declare the Prism context before the adapter so the adapter is dropped first.
+## Transport isolation
 
-## Refresh semantics
+Only `src/http_transport/tiny_http_dh.rs` imports the third-party HTTP crate.
 
-The chosen policy is **drop then recreate**:
+`src/http_transport/mod.rs` defines application-owned request, response, header, error, and transport interfaces. The protocol and server layers use these interfaces and do not depend on `tiny_http_dh` types.
 
-1. Drop the existing backend.
-2. Clear the reported backend name.
-3. Call `Prism::create_best()`.
-4. On success, retain the new backend and name.
-5. On failure, retain no backend; a later refresh may retry.
+## Binding and worker pool
 
-This avoids overlapping backend instances. The trade-off is that a failed refresh temporarily leaves speech unavailable.
+The listener binds explicitly to IPv4 loopback: `127.0.0.1:<port>`.
 
-## Tests
+The connection pool is configured as:
 
-The fake speech service tests the application-level state transitions. The generic drop-before-create helper in the Prism adapter has tests proving that the previous value is dropped before the replacement provider runs and that a failed replacement leaves the slot empty.
+| Setting | Value |
+|---|---:|
+| Minimum worker threads | 1 |
+| Maximum worker threads | 2 |
+| Maximum queued connections | 16 |
 
-## Distribution
+TLS is disabled. The dependency's default features are disabled as well.
 
-Keep `prism.dll` beside the eventual release executable. `prism.lib` is a link-time input and is not needed at runtime. The complete transitive DLL dependency closure still requires a Windows binary audit before release.
+The library worker pool handles accepted connections. The application receives requests and dispatches them sequentially on the main thread. Prism objects are never sent to HTTP workers.
+
+## Prism lifecycle
+
+The main thread owns `Prism` and retains `PrismSpeechService` for the server lifetime. The adapter is dropped before the Prism context. A missing selected backend does not prevent the HTTP listener from starting.
+
+## Packaging
+
+`prism.dll` is required at runtime. `prism.lib` is required at link time but not at runtime. The complete native DLL dependency closure still needs a separate Windows release audit.

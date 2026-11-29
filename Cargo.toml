@@ -7,6 +7,7 @@ license = "MIT"
 
 [dependencies]
 prismer = "=0.1.7"
+tiny_http_dh = { version = "=0.12.4", default-features = false }
 
 [profile.release]
 opt-level = "z"
