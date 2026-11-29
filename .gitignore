@@ -2,3 +2,9 @@
 /prism.dll
 /prism.lib
 *.pdb
+
+# Runtime logs
+/speechservice.log
+/speechservice.log.1
+
+/dist/
