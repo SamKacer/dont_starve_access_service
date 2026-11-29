@@ -1,8 +1,8 @@
-# SpeechService — Phase 5
+# SpeechService
 
 SpeechService is a small Windows 11 x64 local HTTP bridge to Prism speech output.
 
-Phase 5 implements the HTTP API over the replaceable transport. The listener binds only to `127.0.0.1`; Prism operations remain serialized on the application thread.
+The service exposes a local HTTP API over a replaceable transport. The listener binds only to `127.0.0.1`; Prism operations remain serialized on the application thread. Unit tests cover configuration parsing, request validation, route dispatch, response contracts, error mapping, and speech-service lifecycle behaviour.
 
 ## Build configuration
 
@@ -26,6 +26,21 @@ cargo run --release
 ```
 
 The executable initialises Prism, keeps the speech adapter on the main application thread, and starts an HTTP listener bound only to `127.0.0.1`.
+
+## Unit tests
+
+The unit suite covers:
+
+- Default and boundary port parsing, plus invalid command-line values.
+- Loopback address construction and transport response building.
+- Route dispatch, unsupported methods, unknown paths, and `Allow` headers.
+- `interrupt` defaults, accepted values, and malformed, duplicate, or unknown query parameters.
+- Required, malformed, duplicate, oversized, mismatched, incomplete, empty, and invalid UTF-8 request bodies.
+- Body-size boundary handling and response content types and JSON schemas.
+- Speech forwarding, backend-unavailable and speech-failure mappings, and refresh recovery.
+- Drop-before-recreate backend replacement semantics and application error status mappings.
+
+All tests are module-level unit tests. No integration, property-based, or fuzz tests are included.
 
 ## HTTP API
 

@@ -40,7 +40,7 @@ fn handle<S: SpeechService>(request: &mut dyn IncomingRequest, speech: &mut S) -
             };
 
             match speech.speak(&body, interrupt) {
-                Ok(()) => HttpResponse::new(200, Vec::new()),
+                Ok(()) => text_response(200, ""),
                 Err(crate::speech::SpeechError::BackendUnavailable) => {
                     text_response(503, "no speech backend is available\n")
                 }
@@ -426,5 +426,94 @@ mod tests {
         speech.backend = None;
         speech.fail_speech = false;
         assert_eq!(super::handle(&mut request, &mut speech).status, 503);
+    }
+
+    #[test]
+    fn speak_without_interrupt_query_forwards_false() {
+        let mut request = TestRequest::with_body(b"hello".to_vec(), Some("5"));
+        let mut speech = FakeSpeechService {
+            backend: Some("fake".to_owned()),
+            ..FakeSpeechService::default()
+        };
+        let response = super::handle(&mut request, &mut speech);
+        assert_eq!(response.status, 200);
+        assert_eq!(speech.last_speech, Some(("hello".to_owned(), false)));
+    }
+
+    #[test]
+    fn speak_response_has_text_content_type() {
+        let mut request = TestRequest::with_body(b"hello".to_vec(), Some("5"));
+        let mut speech = FakeSpeechService {
+            backend: Some("fake".to_owned()),
+            ..FakeSpeechService::default()
+        };
+        let response = super::handle(&mut request, &mut speech);
+        assert_eq!(response.headers[0].name, "Content-Type");
+        assert_eq!(response.headers[0].value, "text/plain; charset=utf-8");
+    }
+
+    #[test]
+    fn refresh_response_has_json_content_type_and_escapes_backend_name() {
+        let mut request = TestRequest::with_body(Vec::new(), Some("0"));
+        request.target = "/refresh".to_owned();
+        let mut speech = FakeSpeechService {
+            next_backend: Some("NVDA\\\"test".to_owned()),
+            ..FakeSpeechService::default()
+        };
+        let response = super::handle(&mut request, &mut speech);
+        assert_eq!(response.status, 200);
+        assert_eq!(response.headers[0].value, "application/json; charset=utf-8");
+        assert_eq!(response.body, br#"{"backend":"NVDA\\\"test"}"#.to_vec());
+    }
+
+    #[test]
+    fn refresh_method_error_has_allow_header() {
+        let mut request = TestRequest::with_body(Vec::new(), Some("0"));
+        request.method = "GET".to_owned();
+        request.target = "/refresh".to_owned();
+        let mut speech = FakeSpeechService::default();
+        let response = super::handle(&mut request, &mut speech);
+        assert_eq!(response.status, 405);
+        assert!(
+            response
+                .headers
+                .iter()
+                .any(|header| { header.name == "Allow" && header.value == "POST" })
+        );
+    }
+
+    #[test]
+    fn malformed_and_overflowing_content_lengths_are_rejected() {
+        for value in ["", "-1", "1.0", "184467440737095516160"] {
+            let mut request = TestRequest::with_body(b"x".to_vec(), Some(value));
+            assert!(matches!(
+                read_text_body(&mut request),
+                Err(BodyError::Invalid(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn content_length_header_name_is_case_insensitive() {
+        let mut request = TestRequest::with_body(b"hello".to_vec(), Some("5"));
+        request.headers[0].name = "cOnTeNt-LeNgTh".to_owned();
+        assert_eq!(read_text_body(&mut request), Ok("hello".to_owned()));
+    }
+
+    #[test]
+    fn refresh_failure_response_uses_stable_json_content_type() {
+        let mut request = TestRequest::with_body(Vec::new(), Some("0"));
+        request.target = "/refresh".to_owned();
+        let mut speech = FakeSpeechService {
+            fail_refresh: true,
+            ..FakeSpeechService::default()
+        };
+        let response = super::handle(&mut request, &mut speech);
+        assert_eq!(response.status, 503);
+        assert_eq!(response.headers[0].value, "application/json; charset=utf-8");
+        assert_eq!(
+            response.body,
+            br#"{"error":"no_backend_available"}"#.to_vec()
+        );
     }
 }

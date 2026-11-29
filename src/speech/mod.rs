@@ -157,5 +157,26 @@ pub(crate) mod fake {
             assert_eq!(service.refresh(), Err(SpeechError::BackendUnavailable));
             assert_eq!(service.selected_backend(), None);
         }
+
+        #[test]
+        fn successful_refresh_restores_speech_after_a_failed_refresh() {
+            let mut service = FakeSpeechService {
+                backend: Some("old".to_owned()),
+                fail_refresh: true,
+                ..FakeSpeechService::default()
+            };
+
+            assert!(service.refresh().is_err());
+            assert_eq!(service.selected_backend(), None);
+
+            service.fail_refresh = false;
+            service.next_backend = Some("new".to_owned());
+            assert_eq!(service.refresh(), Ok("new".to_owned()));
+            assert_eq!(service.speak("available again", false), Ok(()));
+            assert_eq!(
+                service.last_speech,
+                Some(("available again".to_owned(), false))
+            );
+        }
     }
 }

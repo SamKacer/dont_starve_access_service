@@ -17,7 +17,7 @@ use speechservice::speech::prism::PrismSpeechService;
 fn main() -> Result<(), Box<dyn Error>> {
     let config = Config::from_args(std::env::args().skip(1))?;
 
-    println!("SpeechService Phase 5");
+    println!("SpeechService");
     println!("Configured HTTP port: {}", config.port);
     println!("Prism version: {}", prismer::version_string());
 

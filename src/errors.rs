@@ -88,4 +88,25 @@ mod tests {
             assert_eq!(error.http_status(), expected_status);
         }
     }
+
+    #[test]
+    fn every_application_error_variant_has_an_explicit_status_mapping() {
+        use crate::config::ConfigError;
+        use std::io;
+
+        let cases = [
+            (AppError::Configuration(ConfigError::PortZero), 500),
+            (AppError::Listener(io::Error::other("bind failure")), 500),
+            (AppError::Transport("receive failure".to_owned()), 500),
+            (AppError::InvalidRequest("bad request".to_owned()), 400),
+            (AppError::PayloadTooLarge, 413),
+            (AppError::BackendUnavailable, 503),
+            (AppError::Speech("speech failure".to_owned()), 500),
+            (AppError::Refresh("refresh failure".to_owned()), 503),
+        ];
+
+        for (error, expected_status) in cases {
+            assert_eq!(error.http_status(), expected_status);
+        }
+    }
 }
