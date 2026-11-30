@@ -1,8 +1,8 @@
 [package]
-name = "speechservice"
+name = "dont_starve_access_service"
 version = "0.1.0"
 edition = "2024"
-description = "Native Windows local speech HTTP service"
+description = "Dont Starve Access Service - native Windows local speech HTTP service"
 license = "MIT"
 
 [dependencies]

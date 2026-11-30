@@ -1,6 +1,6 @@
 use std::num::ParseIntError;
 
-/// Runtime configuration for SpeechService.
+/// Runtime configuration for Dont Starve Access Service.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Config {
     pub port: u16,
@@ -13,7 +13,7 @@ impl Default for Config {
 }
 
 impl Config {
-    /// Parse the supported command-line form: `speechservice [--port PORT]`.
+    /// Parse the supported command-line form: `dont_starve_access_service [--port PORT]`.
     pub fn from_args<I, S>(args: I) -> Result<Self, ConfigError>
     where
         I: IntoIterator<Item = S>,

@@ -1,6 +1,6 @@
-# SpeechService
+# dont_starve_access_service
 
-SpeechService is a small Windows 11 x64 local HTTP bridge to Prism speech output.
+Dont Starve Access Service is a small Windows 11 x64 local HTTP bridge to Prism speech output.
 
 The service exposes a local HTTP API over a replaceable transport. The listener binds only to `127.0.0.1`; Prism operations remain serialized on the application thread. Unit tests cover configuration parsing, request validation, route dispatch, response contracts, error mapping, and speech-service lifecycle behaviour.
 
@@ -29,10 +29,10 @@ The executable initialises Prism, keeps the speech adapter on the main applicati
 
 ## Logging
 
-- All runtime logs are written to `speechservice.log` in the same directory as the running executable.
+- All runtime logs are written to `dont_starve_access_service.log` in the same directory as the running executable.
 - The log is created or truncated on every service start.
-- If a previous `speechservice.log` exists, it is renamed to `speechservice.log.1` before the new log is opened.
-- Any existing `speechservice.log.1` is deleted first, so exactly one backup is retained.
+- If a previous `dont_starve_access_service.log` exists, it is renamed to `dont_starve_access_service.log.1` before the new log is opened.
+- Any existing `dont_starve_access_service.log.1` is deleted first, so exactly one backup is retained.
 - Each HTTP request produces one line containing its method, URL path, HTTP status (or `0` if the response could not be sent), and dispatch duration in milliseconds.
 - Query strings and request bodies are not written to the request log.
 - Startup, backend-selection, listener, and transport errors are also logged.
@@ -68,7 +68,7 @@ All tests are module-level unit tests. No integration, property-based, or fuzz t
 Examples:
 
 ```powershell
-curl.exe -i -X POST --data-binary "Hello from SpeechService" http://127.0.0.1:8080/speak
+curl.exe -i -X POST --data-binary "Hello from Dont Starve Access Service" http://127.0.0.1:8080/speak
 curl.exe -i -X POST --data-binary "Interrupting speech" "http://127.0.0.1:8080/speak?interrupt=true"
 ```
 
@@ -141,5 +141,5 @@ Each log event is written as two lines: a local date/time timestamp (including t
 
 ```text
 2026-11-29 16:50:06.826 +00:00
-[INFO] SpeechService starting
+[INFO] Dont Starve Access Service starting
 ```

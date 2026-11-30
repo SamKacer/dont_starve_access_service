@@ -4,7 +4,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-const LOG_FILE_NAME: &str = "speechservice.log";
+const LOG_FILE_NAME: &str = "dont_starve_access_service.log";
 
 /// File logger that rotates the previous run's log into one backup on startup.
 pub struct Logger {
@@ -126,7 +126,7 @@ mod tests {
     fn test_path() -> PathBuf {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!(
-            "speechservice-logger-{}-{id}.log",
+            "dont-starve-access-service-logger-{}-{id}.log",
             std::process::id()
         ))
     }

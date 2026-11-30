@@ -2,7 +2,7 @@
 
 setlocal
 
-set service_name=speechservice.exe
+set service_name=dont_starve_access_service.exe
 
 tasklist /FI "IMAGENAME eq %service_name%" | findstr /I "%service_name%" >nul
 

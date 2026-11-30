@@ -4,7 +4,7 @@
 *.pdb
 
 # Runtime logs
-/speechservice.log
-/speechservice.log.1
+/dont_starve_access_service.log
+/dont_starve_access_service.log.1
 
 /dist/

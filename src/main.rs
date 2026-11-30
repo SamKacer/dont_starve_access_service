@@ -5,19 +5,19 @@
 
 use std::error::Error;
 
+use dont_starve_access_service::config::Config;
+use dont_starve_access_service::errors::AppError;
+use dont_starve_access_service::http_transport::HttpTransport;
+use dont_starve_access_service::http_transport::tiny_http_dh::TinyHttpTransport;
+use dont_starve_access_service::logging::Logger;
+use dont_starve_access_service::server;
+use dont_starve_access_service::speech::SpeechService;
+use dont_starve_access_service::speech::prism::PrismSpeechService;
 use prismer::Prism;
-use speechservice::config::Config;
-use speechservice::errors::AppError;
-use speechservice::http_transport::HttpTransport;
-use speechservice::http_transport::tiny_http_dh::TinyHttpTransport;
-use speechservice::logging::Logger;
-use speechservice::server;
-use speechservice::speech::SpeechService;
-use speechservice::speech::prism::PrismSpeechService;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut logger = Logger::start()?;
-    logger.info("SpeechService starting")?;
+    logger.info("Dont Starve Access Service starting")?;
 
     let config = match Config::from_args(std::env::args().skip(1)) {
         Ok(config) => config,
@@ -62,7 +62,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     logger.info(&format!("log_file={}", logger.path().display()))?;
 
     server::run(&transport, &mut logger, |request| {
-        speechservice::protocol::dispatch(request, &mut speech_service)
+        dont_starve_access_service::protocol::dispatch(request, &mut speech_service)
     })?;
 
     Ok(())
